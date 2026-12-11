@@ -1,6 +1,6 @@
 # Artifact listing query plans
 
-PostgreSQL 16.15 ran the Prisma page queries from LiteLLM commit `ccb5cc2fedbb859ce46179b18a9e9a1fb3aaad47` against a disposable, synthetic dataset. This measures the page-selection SQL. Authentication, related-record fetches, and response serialization are outside the timing.
+PostgreSQL 16.15 ran the Prisma page queries from LiteLLM commit `43d5a52951ad6494f8527b0af9cb2bd3b591ded0` against a disposable, synthetic dataset. The SQL timing covers the page selection. The HTTP timing includes authentication, related reads, final visibility checks, and response parsing on the same host.
 
 ## Workload
 
@@ -8,16 +8,16 @@ PostgreSQL 16.15 ran the Prisma page queries from LiteLLM commit `ccb5cc2fedbb85
 
 After loading the data, I ran `ANALYZE` and requested the first page three times for each scope through `GET /artifact/list`. I repeated those requests after adding two organization limits and one override each at team, owner, and artifact level. Each request used the same internal-user identity. The database was locally seeded and already warm. The figures are illustrative and cover the stated mix of limits.
 
-PostgreSQL captured the executed Prisma statements with `auto_explain.log_analyze=on`, `auto_explain.log_buffers=on`, `auto_explain.log_timing=off`, and JSON output. These are the executed plans corresponding to `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`. Per-node clock instrumentation was off. The table reports PostgreSQL’s duration for each execution. Buffers and trees below are from the third execution of each query.
+PostgreSQL captured the executed Prisma statements with `auto_explain.log_analyze=on`, `auto_explain.log_buffers=on`, `auto_explain.log_timing=off`, and JSON output. These are the executed plans corresponding to `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`. Per-node clock instrumentation was off. The table reports PostgreSQL’s duration and the observed HTTP elapsed time for each request. Buffers and trees below are from the third execution of each query.
 
-| Rules | Scope | SQL execution times (ms) | SQL rows including lookahead | Shared blocks hit / read | Temp blocks read / written |
-|---|---|---:|---:|---:|---:|
-| default | explore | 11.19, 10.54, 9.19 | 13 | 2786 / 0 | 0 / 0 |
-| default | shared | 14.04, 13.08, 13.20 | 101 | 3399 / 0 | 0 / 0 |
-| default | accessible | 14.91, 14.46, 14.79 | 101 | 3399 / 0 | 0 / 0 |
-| nested | explore | 21.41, 18.93, 20.45 | 13 | 4482 / 0 | 0 / 0 |
-| nested | shared | 19.41, 19.85, 19.54 | 101 | 5980 / 0 | 0 / 0 |
-| nested | accessible | 70.37, 67.67, 60.89 | 101 | 12804 / 0 | 0 / 0 |
+| Rules | Scope | SQL execution times (ms) | HTTP elapsed times (ms) | SQL rows including lookahead | Shared blocks hit / read | Temp blocks read / written |
+|---|---|---:|---:|---:|---:|---:|
+| default | explore | 8.96, 6.84, 6.42 | 39.37, 21.64, 19.98 | 13 | 2786 / 0 | 0 / 0 |
+| default | shared | 10.77, 10.30, 10.51 | 29.43, 27.29, 28.56 | 101 | 3399 / 0 | 0 / 0 |
+| default | accessible | 11.65, 11.78, 11.76 | 30.38, 29.86, 29.30 | 101 | 3399 / 0 | 0 / 0 |
+| nested | explore | 15.93, 15.76, 15.51 | 30.04, 29.87, 29.81 | 13 | 4482 / 0 | 0 / 0 |
+| nested | shared | 15.05, 15.27, 15.18 | 32.96, 33.83, 33.72 | 101 | 5980 / 0 | 0 / 0 |
+| nested | accessible | 40.91, 39.98, 40.73 | 66.74, 64.62, 65.87 | 101 | 12804 / 0 | 0 / 0 |
 
 ## Index coverage
 
@@ -43,7 +43,7 @@ Limit   rows=13 loops=1 shared=2786/0
 ```text
 Limit   rows=101 loops=1 shared=3399/0
   Gather Merge   rows=101 loops=1 shared=3399/0
-    Sort top-N heapsort  rows=76 loops=2 shared=3399/0
+    Sort top-N heapsort  rows=78 loops=2 shared=3399/0
       Seq Scan LiteLLM_ArtifactTable  rows=250 loops=2 shared=3384/0
         Bitmap Heap Scan LiteLLM_ArtifactShareTable  rows=500 loops=2 shared=643/0
           Bitmap Index Scan LiteLLM_ArtifactShareTable_user_id_idx  rows=500 loops=2 shared=5/0
@@ -54,7 +54,7 @@ Limit   rows=101 loops=1 shared=3399/0
 ```text
 Limit   rows=101 loops=1 shared=3399/0
   Gather Merge   rows=101 loops=1 shared=3399/0
-    Sort top-N heapsort  rows=80 loops=2 shared=3399/0
+    Sort top-N heapsort  rows=79 loops=2 shared=3399/0
       Seq Scan LiteLLM_ArtifactTable  rows=10000 loops=2 shared=3384/0
         Bitmap Heap Scan LiteLLM_ArtifactShareTable  rows=500 loops=2 shared=643/0
           Bitmap Index Scan LiteLLM_ArtifactShareTable_user_id_idx  rows=500 loops=2 shared=5/0
@@ -89,7 +89,7 @@ Limit   rows=13 loops=1 shared=4482/0
 ```text
 Limit   rows=101 loops=1 shared=5980/0
   Gather Merge   rows=101 loops=1 shared=5980/0
-    Sort top-N heapsort  rows=77 loops=2 shared=5980/0
+    Sort top-N heapsort  rows=74 loops=2 shared=5980/0
       Hash Join   rows=250 loops=2 shared=5965/0
         Hash Join   rows=250 loops=2 shared=3503/0
           Hash Join   rows=250 loops=2 shared=3453/0
@@ -111,7 +111,7 @@ Limit   rows=101 loops=1 shared=5980/0
 ```text
 Limit   rows=101 loops=1 shared=12804/0
   Gather Merge   rows=101 loops=1 shared=12804/0
-    Sort top-N heapsort  rows=79 loops=2 shared=12804/0
+    Sort top-N heapsort  rows=76 loops=2 shared=12804/0
       Hash Join   rows=9250 loops=2 shared=12789/0
         Hash Join   rows=10000 loops=2 shared=7243/0
           Hash Join   rows=10000 loops=2 shared=5423/0
