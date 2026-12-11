@@ -1,6 +1,6 @@
 # Artifact listing query plans
 
-PostgreSQL 16.15 ran the Prisma page queries from LiteLLM commit `43d5a52951ad6494f8527b0af9cb2bd3b591ded0` against a disposable, synthetic dataset. The SQL timing covers the page selection. The HTTP timing includes authentication, related reads, final visibility checks, and response parsing on the same host.
+PostgreSQL 16.15 ran the Prisma page queries from LiteLLM commit `7c0b3e41611173d771734ca51180375245084650` against a disposable, synthetic dataset. The SQL timing covers the page selection. The HTTP timing includes authentication, related reads, final visibility checks, and response parsing on the same host.
 
 ## Workload
 
@@ -12,12 +12,12 @@ PostgreSQL captured the executed Prisma statements with `auto_explain.log_analyz
 
 | Rules | Scope | SQL execution times (ms) | HTTP elapsed times (ms) | SQL rows including lookahead | Shared blocks hit / read | Temp blocks read / written |
 |---|---|---:|---:|---:|---:|---:|
-| default | explore | 8.96, 6.84, 6.42 | 39.37, 21.64, 19.98 | 13 | 2786 / 0 | 0 / 0 |
-| default | shared | 10.77, 10.30, 10.51 | 29.43, 27.29, 28.56 | 101 | 3399 / 0 | 0 / 0 |
-| default | accessible | 11.65, 11.78, 11.76 | 30.38, 29.86, 29.30 | 101 | 3399 / 0 | 0 / 0 |
-| nested | explore | 15.93, 15.76, 15.51 | 30.04, 29.87, 29.81 | 13 | 4482 / 0 | 0 / 0 |
-| nested | shared | 15.05, 15.27, 15.18 | 32.96, 33.83, 33.72 | 101 | 5980 / 0 | 0 / 0 |
-| nested | accessible | 40.91, 39.98, 40.73 | 66.74, 64.62, 65.87 | 101 | 12804 / 0 | 0 / 0 |
+| default | explore | 9.60, 6.87, 6.91 | 51.01, 22.77, 22.94 | 13 | 2786 / 0 | 0 / 0 |
+| default | shared | 11.41, 11.19, 11.68 | 32.46, 30.73, 31.86 | 101 | 3399 / 0 | 0 / 0 |
+| default | accessible | 12.62, 12.32, 12.58 | 33.96, 34.01, 34.00 | 101 | 3399 / 0 | 0 / 0 |
+| nested | explore | 19.36, 18.02, 17.85 | 39.85, 36.89, 35.80 | 13 | 4482 / 0 | 0 / 0 |
+| nested | shared | 18.12, 17.77, 16.02 | 40.90, 41.68, 38.91 | 101 | 5980 / 0 | 0 / 0 |
+| nested | accessible | 50.13, 47.84, 49.38 | 80.85, 80.97, 81.21 | 101 | 12804 / 0 | 0 / 0 |
 
 ## Index coverage
 
@@ -43,7 +43,7 @@ Limit   rows=13 loops=1 shared=2786/0
 ```text
 Limit   rows=101 loops=1 shared=3399/0
   Gather Merge   rows=101 loops=1 shared=3399/0
-    Sort top-N heapsort  rows=78 loops=2 shared=3399/0
+    Sort top-N heapsort  rows=77 loops=2 shared=3399/0
       Seq Scan LiteLLM_ArtifactTable  rows=250 loops=2 shared=3384/0
         Bitmap Heap Scan LiteLLM_ArtifactShareTable  rows=500 loops=2 shared=643/0
           Bitmap Index Scan LiteLLM_ArtifactShareTable_user_id_idx  rows=500 loops=2 shared=5/0
@@ -54,7 +54,7 @@ Limit   rows=101 loops=1 shared=3399/0
 ```text
 Limit   rows=101 loops=1 shared=3399/0
   Gather Merge   rows=101 loops=1 shared=3399/0
-    Sort top-N heapsort  rows=79 loops=2 shared=3399/0
+    Sort top-N heapsort  rows=78 loops=2 shared=3399/0
       Seq Scan LiteLLM_ArtifactTable  rows=10000 loops=2 shared=3384/0
         Bitmap Heap Scan LiteLLM_ArtifactShareTable  rows=500 loops=2 shared=643/0
           Bitmap Index Scan LiteLLM_ArtifactShareTable_user_id_idx  rows=500 loops=2 shared=5/0
@@ -69,7 +69,7 @@ Limit   rows=13 loops=1 shared=4482/0
       Nested Loop   rows=14 loops=1 shared=2828/0
         Nested Loop   rows=14 loops=1 shared=2807/0
           Gather Merge   rows=14 loops=1 shared=2786/0
-            Sort quicksort  rows=308 loops=2 shared=2786/0
+            Sort quicksort  rows=307 loops=2 shared=2786/0
               Seq Scan LiteLLM_ArtifactTable  rows=10000 loops=2 shared=2741/0
           Memoize   rows=0 loops=14 shared=21/0
             Index Scan LiteLLM_TeamTable LiteLLM_TeamTable_pkey  rows=1 loops=8 shared=21/0
@@ -89,7 +89,7 @@ Limit   rows=13 loops=1 shared=4482/0
 ```text
 Limit   rows=101 loops=1 shared=5980/0
   Gather Merge   rows=101 loops=1 shared=5980/0
-    Sort top-N heapsort  rows=74 loops=2 shared=5980/0
+    Sort top-N heapsort  rows=71 loops=2 shared=5980/0
       Hash Join   rows=250 loops=2 shared=5965/0
         Hash Join   rows=250 loops=2 shared=3503/0
           Hash Join   rows=250 loops=2 shared=3453/0
@@ -111,7 +111,7 @@ Limit   rows=101 loops=1 shared=5980/0
 ```text
 Limit   rows=101 loops=1 shared=12804/0
   Gather Merge   rows=101 loops=1 shared=12804/0
-    Sort top-N heapsort  rows=76 loops=2 shared=12804/0
+    Sort top-N heapsort  rows=78 loops=2 shared=12804/0
       Hash Join   rows=9250 loops=2 shared=12789/0
         Hash Join   rows=10000 loops=2 shared=7243/0
           Hash Join   rows=10000 loops=2 shared=5423/0
